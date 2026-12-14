@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Benim Asistanım v0.5.1</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #121212;
+      color: #f5f5f5;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    header {
+      background: #1e1e1e;
+      padding: 10px 14px;
+      border-bottom: 1px solid #333;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: bold;
+    }
+    .badge {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #2b5278;
+      color: #fff;
+    }
+    .badge.temp {
+      background: #7a4b16;
+      color: #ffd699;
+    }
+    .header-btns, .mode-bar {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .mode-bar {
+      background: #171717;
+      padding: 6px 14px;
+      border-bottom: 1px solid #282828;
+      align-items: center;
+    }
+    .small-btn {
+      background: #2c2c2c;
+      color: #fff;
+      border: 1px solid #444;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .small-btn.active {
+      background: #7a4b16;
+      border-color: #c88437;
+    }
+    .small-btn.mode-active {
+      background: #254b73;
+      border-color: #4d8fd6;
+    }
+    .panel {
+      display: none;
+      background: #1a1a1a;
+      padding: 12px 14px;
+      border-bottom: 1px solid #333;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 60vh;
+      overflow-y: auto;
+    }
+    .panel label {
+      font-size: 13px;
+      color: #bbb;
+      display: block;
+      margin-bottom: 4px;
+    }
+    .panel input[type="text"],
+    .panel input[type="password"],
+    .panel textarea {
+      width: 100%;
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid #444;
+      background: #121212;
+      color: #fff;
+      font-family: inherit;
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: #ddd;
+    }
+    .session-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #242424;
+      border: 1px solid #383838;
+      padding: 8px 10px;
+      border-radius: 8px;
+      gap: 8px;
+    }
+    .session-title {
+      flex: 1;
+      font-size: 13px;
+      cursor: pointer;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .session-actions { display: flex; gap: 5px; }
+    #chat {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .msg {
+      max-width: 82%;
+      padding: 10px 13px;
+      border-radius: 10px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+    .user { align-self: flex-end; background: #2b5278; }
+    .bot { align-self: flex-start; background: #242424; border: 1px solid #383838; }
+    .meta {
+      font-size: 11px;
+      color: #9ec5ff;
+      margin-top: 6px;
+      opacity: 0.92;
+    }
+    .meta.warn { color: #ffb86c; }
+    form {
+      display: flex;
+      padding: 10px;
+      background: #1e1e1e;
+      gap: 8px;
+      border-top: 1px solid #333;
+    }
+    #input {
+      flex: 1;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #444;
+      background: #121212;
+      color: #fff;
+      font-size: 15px;
+    }
+    #send-btn {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      background: #3a86ff;
+      color: #fff;
+      font-weight: bold;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-wrap">
+      <span id="chat-heading">Yeni Sohbet</span>
+      <span id="mode-badge" class="badge">v0.5.1</span>
+    </div>
+    <div class="header-btns">
+      <button class="small-btn" onclick="startNewChat()">+ Yeni</button>
+      <button id="temp-btn" class="small-btn" onclick="toggleTempMode()">Tek Kullanımlık: Kapalı</button>
+      <button class="small-btn" onclick="copyCurrentChat()">Kopyala</button>
+      <button class="small-btn" onclick="shareCurrentChat()">Paylaş</button>
+      <button class="small-btn" onclick="togglePanel('history-panel')">Geçmiş</button>
+      <button class="small-btn" onclick="togglePanel('settings-panel')">Ayarlar</button>
+    </div>
+  </header>
+
+  <div class="mode-bar">
+    <span style="font-size:12px; color:#aaa;">Cevap Modu:</span>
+    <button id="mode-normal" class="small-btn mode-active" onclick="setReplyMode('normal')">Net</button>
+    <button id="mode-short" class="small-btn" onclick="setReplyMode('short')">Kısa</button>
+    <button id="mode-detail" class="small-btn" onclick="setReplyMode('detail')">Detaylı</button>
+  </div>
+
+  <div id="history-panel" class="panel">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+      <strong>Kayıtlı Sohbetler</strong>
+      <div style="display:flex; gap:6px;">
+        <button class="small-btn" onclick="exportBackup()">JSON İndir</button>
+        <button class="small-btn" onclick="document.getElementById('import-file').click()">JSON Yükle</button>
+        <input id="import-file" type="file" accept=".json" style="display:none;" onchange="importBackup(event)" />
+        <button class="small-btn" onclick="deleteAllSessions()">Tümünü Sil</button>
+      </div>
+    </div>
+    <div id="session-list" style="display:flex; flex-direction:column; gap:6px;"></div>
+  </div>
+
+  <div id="settings-panel" class="panel">
+    <div>
+      <label>Groq API Anahtarı (gsk_...):</label>
+      <input id="api-key" type="password" placeholder="gsk_..." />
+    </div>
+    <div>
+      <label>Tavily Arama API Anahtarı (tvly-...):</label>
+      <input id="tavily-key" type="password" placeholder="tvly-..." />
+    </div>
+    <div>
+      <label>Model Adı:</label>
+      <input id="model-name" type="text" placeholder="Örn: openai/gpt-oss-120b" />
+    </div>
+    <div>
+      <label class="check-row">
+        <input id="web-search-enabled" type="checkbox" />
+        <span>İnternette arama yap (Web Search)</span>
+      </label>
+    </div>
+    <div>
+      <label>Asistanın Kişiliği ve Kuralları (Sistem Talimatı):</label>
+      <textarea id="system-prompt" rows="4"></textarea>
+    </div>
+    <div>
+      <label>Kalıcı Hafıza / Aklında Tutulacak Bilgiler:</label>
+      <textarea id="memory-box" rows="2" placeholder="Örn: Adım Ali, Ankara'da yaşıyorum, net ve kısa cevaplar severim..."></textarea>
+    </div>
+    <button class="small-btn" style="background:#3a86ff; border:none; padding:8px;" onclick="saveSettings()">Ayarları Kaydet</button>
+  </div>
+
+  <div id="chat"></div>
+
+  <form id="form">
+    <input id="input" type="text" placeholder="Bir şey sor veya yaz..." autocomplete="off" />
+    <button id="send-btn" type="submit">Gönder</button>
+  </form>
+<script>
+    const chat = document.getElementById("chat");
+    const form = document.getElementById("form");
+    const input = document.getElementById("input");
+    const settingsPanel = document.getElementById("settings-panel");
+    const historyPanel = document.getElementById("history-panel");
+    const sessionListEl = document.getElementById("session-list");
+    const chatHeadingEl = document.getElementById("chat-heading");
+    const modeBadgeEl = document.getElementById("mode-badge");
+    const tempBtnEl = document.getElementById("temp-btn");
+
+    const defaultSystem = "Sen kullanıcının kendi kişisel yapay zekâ asistanısın. Önce sana verilen web arama sonuçlarındaki doğrulanmış bilgileri kullan. Sonuçlarda ilgili veri varsa net, doğru ve güvenilir cevap ver; alakasız sayfa içeriklerini yok say. Yalnızca arama sonuçlarında hiç ilgili bilgi yoksa ve kesin/güncel olgu gerektiren bir soruysa 'Bu konuda doğrulanmış kaynak bulamadım' de; ama elindeki arama metinlerinde ilgili veri varsa gereksiz yere 'doğrulayamıyorum' diyerek kaçma.";
+    const defaultModel = "openai/gpt-oss-120b";
+
+    let sessions = JSON.parse(localStorage.getItem("chat_sessions") || "[]");
+    const legacyHistory = JSON.parse(localStorage.getItem("chat_history") || "[]");
+    if (sessions.length === 0 && legacyHistory.length > 0) {
+      sessions.push({ id: "s_" + Date.now(), title: "Önceki Sohbet", messages: legacyHistory });
+      localStorage.setItem("chat_sessions", JSON.stringify(sessions));
+      localStorage.removeItem("chat_history");
+    }
+
+    let isTempMode = false;
+    let tempMessages = [];
+    let currentSessionId = null;
+    let replyMode = localStorage.getItem("reply_mode") || "normal";
+
+    document.getElementById("api-key").value = localStorage.getItem("groq_api_key") || "";
+    document.getElementById("tavily-key").value = localStorage.getItem("tavily_api_key") || "";
+    document.getElementById("model-name").value = localStorage.getItem("groq_model_name") || defaultModel;
+    document.getElementById("web-search-enabled").checked = localStorage.getItem("web_search_enabled") !== "false";
+    document.getElementById("system-prompt").value = localStorage.getItem("system_prompt") || defaultSystem;
+    document.getElementById("memory-box").value = localStorage.getItem("user_memory") || "";
+
+    function applyModeButtons() {
+      ["normal", "short", "detail"].forEach(m => {
+        const btn = document.getElementById("mode-" + m);
+        if (btn) btn.className = "small-btn" + (replyMode === m ? " mode-active" : "");
+      });
+    }
+
+    function setReplyMode(mode) {
+      replyMode = mode;
+      localStorage.setItem("reply_mode", mode);
+      applyModeButtons();
+    }
+
+    function saveSessions() {
+      localStorage.setItem("chat_sessions", JSON.stringify(sessions.slice(0, 40)));
+      renderSessionList();
+    }
+
+    function getCurrentSession() {
+      return sessions.find(s => s.id === currentSessionId) || null;
+    }
+
+    function getActiveMessages() {
+      if (isTempMode) return tempMessages;
+      const s = getCurrentSession();
+      return s ? s.messages : [];
+    }
+
+    function formatChatAsText() {
+      const msgs = getActiveMessages();
+      const title = isTempMode ? "Tek Kullanımlık Sohbet" : (getCurrentSession()?.title || "Sohbet");
+      if (msgs.length === 0) return "";
+      const lines = ["=== " + title + " ===", ""];
+      msgs.forEach(m => {
+        const who = m.role === "user" ? "Sen" : "Asistan";
+        lines.push(who + ": " + m.content);
+        lines.push("");
+      });
+      return lines.join("\n").trim();
+    }
+
+    async function copyToClipboardSafe(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (_) {}
+      }
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      return ok;
+    }
+
+    async function copyCurrentChat() {
+      const text = formatChatAsText();
+      if (!text) {
+        appendMsgBubble("Kopyalanacak mesaj bulunmuyor.", "bot", "");
+        return;
+      }
+      const ok = await copyToClipboardSafe(text);
+      appendMsgBubble(ok ? "Sohbet panoya kopyalandı." : "Kopyalama başarısız oldu.", "bot", "");
+    }
+
+    async function shareCurrentChat() {
+      const text = formatChatAsText();
+      if (!text) {
+        appendMsgBubble("Paylaşılacak mesaj bulunmuyor.", "bot", "");
+        return;
+      }
+      const title = isTempMode ? "Tek Kullanımlık Sohbet" : (getCurrentSession()?.title || "Sohbet");
+      if (navigator.share) {
+        try {
+          await navigator.share({ title, text });
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+        }
+      }
+      const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "sohbet-" + Date.now() + ".txt";
+      a.click();
+      URL.revokeObjectURL(url);
+      await copyToClipboardSafe(text);
+      appendMsgBubble("Paylaşım penceresi açılamadığı için sohbet .txt olarak indirildi ve panoya kopyalandı.", "bot", "");
+    }
+
+    function exportBackup() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        sessions,
+        settings: {
+          model: localStorage.getItem("groq_model_name") || defaultModel,
+          webSearch: localStorage.getItem("web_search_enabled") !== "false",
+          systemPrompt: localStorage.getItem("system_prompt") || defaultSystem,
+          memory: localStorage.getItem("user_memory") || ""
+        }
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "asistan-yedek.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importBackup(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(String(reader.result || "{}"));
+          if (Array.isArray(data.sessions)) {
+            sessions = data.sessions;
+            saveSessions();
+          }
+          if (data.settings) {
+            if (data.settings.model) localStorage.setItem("groq_model_name", data.settings.model);
+            if (typeof data.settings.webSearch === "boolean") localStorage.setItem("web_search_enabled", String(data.settings.webSearch));
+            if (data.settings.systemPrompt) localStorage.setItem("system_prompt", data.settings.systemPrompt);
+            if (typeof data.settings.memory === "string") localStorage.setItem("user_memory", data.settings.memory);
+          }
+          appendMsgBubble("Yedek geri yüklendi. Sayfayı yenileyerek ayarları görebilirsin.", "bot", "");
+        } catch (_) {
+          appendMsgBubble("Geçersiz yedek dosyası.", "bot", "");
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    }
+function updateHeaderUI() {
+      const s = getCurrentSession();
+      if (isTempMode) {
+        chatHeadingEl.textContent = "Tek Kullanımlık Sohbet";
+        modeBadgeEl.textContent = "KAYDEDİLMEZ";
+        modeBadgeEl.className = "badge temp";
+        tempBtnEl.textContent = "Tek Kullanımlık: Açık";
+        tempBtnEl.className = "small-btn active";
+      } else {
+        chatHeadingEl.textContent = s ? s.title : "Yeni Sohbet";
+        modeBadgeEl.textContent = "v0.5.1";
+        modeBadgeEl.className = "badge";
+        tempBtnEl.textContent = "Tek Kullanımlık: Kapalı";
+        tempBtnEl.className = "small-btn";
+      }
+    }
+
+    function startNewChat() {
+      isTempMode = false;
+      tempMessages = [];
+      const newId = "s_" + Date.now();
+      currentSessionId = newId;
+      sessions.unshift({ id: newId, title: "Yeni Sohbet", messages: [] });
+      saveSessions();
+      updateHeaderUI();
+      renderChat();
+    }
+
+    function toggleTempMode() {
+      isTempMode = !isTempMode;
+      if (isTempMode) tempMessages = [];
+      updateHeaderUI();
+      renderChat();
+    }
+
+    function openSession(id) {
+      isTempMode = false;
+      currentSessionId = id;
+      updateHeaderUI();
+      renderChat();
+      historyPanel.style.display = "none";
+    }
+
+    function renameSession(id) {
+      const s = sessions.find(item => item.id === id);
+      if (!s) return;
+      const nextTitle = prompt("Yeni sohbet adı:", s.title);
+      if (nextTitle && nextTitle.trim()) {
+        s.title = nextTitle.trim();
+        saveSessions();
+        updateHeaderUI();
+      }
+    }
+
+    function deleteSession(id) {
+      sessions = sessions.filter(item => item.id !== id);
+      if (currentSessionId === id) startNewChat();
+      else saveSessions();
+    }
+
+    function deleteAllSessions() {
+      sessions = [];
+      localStorage.removeItem("chat_sessions");
+      startNewChat();
+      renderSessionList();
+    }
+
+    function renderSessionList() {
+      sessionListEl.innerHTML = "";
+      const nonEmpty = sessions.filter(s => s.messages.length > 0 || s.id === currentSessionId);
+      if (nonEmpty.length === 0) {
+        sessionListEl.innerHTML = "<div style='font-size:12px; color:#999;'>Henüz kayıtlı sohbet yok.</div>";
+        return;
+      }
+      nonEmpty.forEach(s => {
+        const row = document.createElement("div");
+        row.className = "session-item";
+
+        const titleDiv = document.createElement("div");
+        titleDiv.className = "session-title";
+        titleDiv.textContent = (s.id === currentSessionId && !isTempMode ? "▶ " : "") + s.title + " (" + s.messages.length + ")";
+        titleDiv.onclick = () => openSession(s.id);
+
+        const actions = document.createElement("div");
+        actions.className = "session-actions";
+
+        const renBtn = document.createElement("button");
+        renBtn.className = "small-btn";
+        renBtn.textContent = "Adlandır";
+        renBtn.onclick = () => renameSession(s.id);
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "small-btn";
+        delBtn.textContent = "Sil";
+        delBtn.onclick = () => deleteSession(s.id);
+
+        actions.appendChild(renBtn);
+        actions.appendChild(delBtn);
+        row.appendChild(titleDiv);
+        row.appendChild(actions);
+        sessionListEl.appendChild(row);
+      });
+    }
+
+    function togglePanel(targetId) {
+      const target = document.getElementById(targetId);
+      const other = targetId === "settings-panel" ? historyPanel : settingsPanel;
+      other.style.display = "none";
+      target.style.display = target.style.display === "flex" ? "none" : "flex";
+      if (targetId === "history-panel") renderSessionList();
+    }
+
+    function saveSettings() {
+      localStorage.setItem("groq_api_key", document.getElementById("api-key").value.trim());
+      localStorage.setItem("tavily_api_key", document.getElementById("tavily-key").value.trim());
+      localStorage.setItem("groq_model_name", document.getElementById("model-name").value.trim() || defaultModel);
+      localStorage.setItem("web_search_enabled", document.getElementById("web-search-enabled").checked ? "true" : "false");
+      localStorage.setItem("system_prompt", document.getElementById("system-prompt").value.trim());
+      localStorage.setItem("user_memory", document.getElementById("memory-box").value.trim());
+      settingsPanel.style.display = "none";
+      appendMsgBubble("Ayarlar kaydedildi.", "bot", "");
+    }
+
+    function appendMsgBubble(text, sender, statusTag = "") {
+      const div = document.createElement("div");
+      div.className = "msg " + sender;
+      div.textContent = text;
+      if (sender === "bot" && statusTag) {
+        const tag = document.createElement("div");
+        tag.className = "meta" + (statusTag.includes("bulunamadı") || statusTag.includes("başarısız") ? " warn" : "");
+        tag.textContent = statusTag;
+        div.appendChild(tag);
+      }
+      chat.appendChild(div);
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    function renderChat() {
+      chat.innerHTML = "";
+      const msgs = getActiveMessages();
+      if (msgs.length === 0) {
+        const info = isTempMode
+          ? "Tek kullanımlık sohbet aktif. Bu penceredeki mesajlar geçmişe kaydedilmez."
+          : "Yeni sohbet açıldı. Önceki konuşmaların Geçmiş menüsünde saklanır.";
+        appendMsgBubble(info, "bot", "");
+      } else {
+        msgs.forEach(m => appendMsgBubble(m.content, m.role === "user" ? "user" : "bot", m.statusTag || ""));
+      }
+    }
+
+    function recordMessage(role, content, statusTag = "") {
+      const entry = { role, content, statusTag };
+      if (isTempMode) {
+        tempMessages.push(entry);
+        return;
+      }
+      let s = getCurrentSession();
+      if (!s) {
+        s = { id: "s_" + Date.now(), title: "Yeni Sohbet", messages: [] };
+        currentSessionId = s.id;
+        sessions.unshift(s);
+      }
+      s.messages.push(entry);
+      if (role === "user" && s.title === "Yeni Sohbet") {
+        s.title = content.slice(0, 32) + (content.length > 32 ? "..." : "");
+      }
+      saveSessions();
+      updateHeaderUI();
+    }
+
+    function buildQueries(rawQuery) {
+      const cleaned = rawQuery.trim();
+      const queries = [cleaned];
+      const asciiOnly = cleaned
+        .replace(/[çÇ]/g, "c").replace(/[ğĞ]/g, "g").replace(/[ıİ]/g, "i")
+        .replace(/[öÖ]/g, "o").replace(/[şŞ]/g, "s").replace(/[üÜ]/g, "u");
+      if (asciiOnly !== cleaned) {
+        queries.push(asciiOnly);
+      }
+      if (cleaned.length < 70) {
+        queries.push(cleaned + " bilgi detay");
+      }
+      return [...new Set(queries)].slice(0, 3);
+    }
+
+    async function runSingleTavily(query, tavilyKey) {
+      const res = await fetch("https://api.tavily.com/search", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + tavilyKey
+        },
+        body: JSON.stringify({
+          query,
+          topic: "general",
+          search_depth: "advanced",
+          max_results: 4,
+          include_answer: true
+        })
+      });
+      if (!res.ok) return { items: [], answer: "" };
+      const data = await res.json();
+      return {
+        answer: data.answer || "",
+        items: Array.isArray(data.results) ? data.results : []
+      };
+    }
+
+    async function searchWithTavilyMulti(rawQuery, tavilyKey) {
+      const queries = buildQueries(rawQuery);
+      const responses = await Promise.all(queries.map(q => runSingleTavily(q, tavilyKey).catch(() => ({ items: [], answer: "" }))));
+
+      const seenUrls = new Set();
+      const mergedItems = [];
+      const answers = [];
+
+      responses.forEach(r => {
+        if (r.answer && !answers.includes(r.answer)) answers.push(r.answer);
+        r.items.forEach(item => {
+          const key = item.url || item.title;
+          if (!key || !seenUrls.has(key)) {
+            if (key) seenUrls.add(key);
+            mergedItems.push(item);
+          }
+        });
+      });
+
+      const parts = [];
+      const sources = [];
+      if (answers.length) {
+        parts.push("Özetler:\n- " + answers.slice(0, 2).join("\n- "));
+      }
+      mergedItems.slice(0, 6).forEach((r, idx) => {
+        const title = r.title || ("Kaynak " + (idx + 1));
+        const url = r.url || "";
+        const content = (r.content || "").slice(0, 550);
+        parts.push(`[Kaynak ${idx + 1}] ${title}${url ? " (" + url + ")" : ""}\n${content}`);
+        if (title && !sources.includes(title)) sources.push(title);
+      });
+
+      return {
+        text: parts.join("\n\n").slice(0, 4200),
+        sources: sources.slice(0, 3),
+        queryCount: queries.length
+      };
+    }
+
+    async function searchWithDDG(query) {
+      const url = "https://api.duckduckgo.com/?q=" + encodeURIComponent(query) + "&format=json&no_html=1&skip_disambig=1";
+      const res = await fetch(url);
+      if (!res.ok) return { text: "", sources: [] };
+      const data = await res.json();
+      const snippets = [];
+      if (data.AbstractText) snippets.push("Özet: " + data.AbstractText);
+      if (Array.isArray(data.RelatedTopics)) {
+        for (const item of data.RelatedTopics) {
+          if (item.Text) snippets.push("- " + item.Text);
+          else if (Array.isArray(item.Topics)) {
+            for (const sub of item.Topics) {
+              if (sub.Text) snippets.push("- " + sub.Text);
+            }
+          }
+          if (snippets.length >= 4) break;
+        }
+      }
+      return { text: snippets.join("\n").slice(0, 1500), sources: snippets.length ? ["DuckDuckGo"] : [] };
+    }
+
+    async function searchWeb(query) {
+      const tavilyKey = localStorage.getItem("tavily_api_key") || "";
+      try {
+        if (tavilyKey) {
+          const tRes = await searchWithTavilyMulti(query, tavilyKey);
+          if (tRes.text) {
+            const srcLabel = tRes.sources.length ? " | " + tRes.sources.join(" • ") : "";
+            return {
+              text: tRes.text,
+              tag: `Tavily (${tRes.queryCount} sorgu)${srcLabel}`
+            };
+          }
+        }
+        const dRes = await searchWithDDG(query);
+        if (dRes.text) return { text: dRes.text, tag: "DuckDuckGo özeti kullanıldı" };
+        return { text: "", tag: "Webde doğrudan veri bulunamadı" };
+      } catch (_) {
+        return { text: "", tag: "Web araması başarısız oldu" };
+      }
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+
+      const apiKey = localStorage.getItem("groq_api_key");
+      if (!apiKey) {
+        appendMsgBubble(text, "user");
+        input.value = "";
+        appendMsgBubble("Önce sağ üstteki Ayarlar butonuna basıp Groq API anahtarını yapıştırmalısın.", "bot");
+        return;
+      }
+
+      appendMsgBubble(text, "user");
+      recordMessage("user", text);
+      input.value = "";
+
+      const webEnabled = localStorage.getItem("web_search_enabled") !== "false";
+
+      const loadingDiv = document.createElement("div");
+      loadingDiv.className = "msg bot";
+      loadingDiv.textContent = webEnabled ? "Birden fazla kaynak taranıyor..." : "Düşünüyor...";
+      chat.appendChild(loadingDiv);
+      chat.scrollTop = chat.scrollHeight;
+
+      let webResult = { text: "", tag: "" };
+      if (webEnabled) webResult = await searchWeb(text);
+
+      const modelName = localStorage.getItem("groq_model_name") || defaultModel;
+      const sysPrompt = localStorage.getItem("system_prompt") || defaultSystem;
+      const memory = localStorage.getItem("user_memory") || "";
+
+      let modeInstruction = "";
+      let maxTokens = 700;
+      let tempValue = 0.1;
+
+      if (replyMode === "short") {
+        modeInstruction = "\n\nCEVAP MODU [KISA]: En fazla 1-2 kısa cümle veya 2 kısa madde kullan. Gereksiz uzatma, doğrudan özü yaz.";
+        maxTokens = 500;
+        tempValue = 0.05;
+      } else if (replyMode === "detail") {
+        modeInstruction = "\n\nCEVAP MODU [DETAYLI]: Arama sonuçlarındaki ilgili tüm noktaları, tarihleri, sayıları, karşılaştırmaları ve bağlamı başlık veya maddeler halinde kapsamlı biçimde açıkla.";
+        maxTokens = 2500;
+        tempValue = 0.15;
+      } else {
+        modeInstruction = "\n\nCEVAP MODU [NET]: Sade, doğrudan ve net maddelerle yanıtla; ne çok kısa ne gereksiz uzun olsun.";
+        maxTokens = 1100;
+        tempValue = 0.1;
+      }
+
+      let fullSystem = sysPrompt + modeInstruction;
+      if (memory) fullSystem += "\n\nKullanıcı hakkında aklında tutman gereken bilgiler:\n" + memory;
+      if (webResult.text) {
+        fullSystem += "\n\nÇoklu Kaynak Web Arama Sonuçları:\n" + webResult.text;
+      } else if (webEnabled) {
+        fullSystem += "\n\nNOT: Web aramasından doğrudan sonuç gelmedi. Kesin sayı/tarih/güncel olay gerektiren sorularda uydurma, ama genel/kesin bildiğin konularda makul ve temkinli cevap ver.";
+      }
+
+      const contextMsgs = getActiveMessages()
+        .slice(-12)
+        .map(m => ({ role: m.role, content: m.content }));
+
+      try {
+        const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + apiKey
+          },
+          body: JSON.stringify({
+            model: modelName,
+            temperature: tempValue,
+            max_tokens: maxTokens,
+            messages: [{ role: "system", content: fullSystem }, ...contextMsgs]
+          })
+        });
+
+        const data = await res.json();
+        loadingDiv.remove();
+
+        if (data.error) {
+          appendMsgBubble("Hata: " + data.error.message, "bot", "");
+        } else {
+          const reply = data.choices[0].message.content;
+          const tag = webEnabled ? webResult.tag : "";
+          appendMsgBubble(reply, "bot", tag);
+          recordMessage("assistant", reply, tag);
+        }
+      } catch (_) {
+        loadingDiv.remove();
+        appendMsgBubble("Bağlantı hatası oluştu. İnternetini ve API anahtarını kontrol et.", "bot", "");
+      }
+    });
+
+    applyModeButtons();
+    startNewChat();
+  </script>
+</body>
+</html>
